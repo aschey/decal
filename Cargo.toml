@@ -7,8 +7,8 @@ edition = "2024"
 
 [dependencies]
 cpal = { version = "0.18.2", optional = true }
-cubeb = { version = "0.38", optional = true }
-cubeb-core = { version = "0.38", optional = true }
+cubeb = { version = "0.39", optional = true }
+cubeb-core = { version = "0.39", optional = true }
 rtaudio = { version = "0.8", optional = true }
 dasp = { version = "0.11", optional = true }
 rb = { version = "0.4", optional = true }
@@ -28,8 +28,8 @@ windows-sys = { version = "0.61", features = [
 
 [dev-dependencies]
 crossterm = "0.29"
-reedline = "0.52"
-stream-download = { version = "0.24.1" }
+reedline = "0.53"
+stream-download = { version = "0.25.2" }
 tokio = { version = "1.48.0", features = ["macros", "rt-multi-thread"] }
 tracing-subscriber = { version = "0.3.22", features = ["env-filter"] }
 
@@ -37,6 +37,7 @@ tracing-subscriber = { version = "0.3.22", features = ["env-filter"] }
 output = ["dep:rb"]
 output-cpal = ["output", "dep:cpal"]
 cpal-pulseaudio = ["output-cpal", "cpal/pulseaudio"]
+cpal-pipewire = ["output-cpal", "cpal/pipewire"]
 output-cubeb = ["output", "dep:cubeb", "dep:cubeb-core", "dep:windows-sys"]
 output-rtaudio = ["output", "dep:rtaudio"]
 decoder = [

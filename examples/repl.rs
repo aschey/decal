@@ -146,7 +146,7 @@ fn main() -> io::Result<()> {
                     }
                 }
             }
-            Signal::CtrlD | Signal::CtrlC | Signal::ExternalBreak(_) => {
+            Signal::CtrlD | Signal::CtrlC(_) | Signal::ExternalBreak(_) => {
                 println!("\nAborted!");
                 break Ok(());
             }

@@ -23,6 +23,10 @@ pub enum DecoderResult {
 
 impl<T: Sample + DaspSample + ConvertibleSample + rubato::Sample> ResampleDecoderInner<T> {
     fn next(&mut self, decoder: &mut Decoder<T>) -> Result<DecoderResult, DecoderError> {
+        if decoder.is_paused() {
+            self.out_buf.fill(T::MID);
+            return Ok(DecoderResult::Unfinished);
+        }
         let input_samples_left = self.resampler.input_frames_next() * self.channels;
         while self.in_buf.position() < input_samples_left {
             let to_write = input_samples_left.min(self.in_buf.remaining());

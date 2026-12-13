@@ -39,7 +39,6 @@ pub struct AudioManager<T: Sample + DaspSample, H: Host> {
     resampled: ResampledDecoder<T>,
     device_name: Option<String>,
     resampler_settings: ResamplerSettings,
-    volume: T::Float,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,7 +82,6 @@ where
             resampled,
             device_name: None,
             resampler_settings,
-            volume: 1.0.to_sample(),
         })
     }
 
@@ -99,21 +97,12 @@ where
         self.device_name = device;
     }
 
-    pub fn set_volume(&mut self, volume: T::Float) {
-        self.volume = volume;
-    }
-
     pub fn init_decoder(
         &mut self,
         source: Box<dyn Source>,
-        decoder_settings: DecoderSettings,
+        decoder_settings: DecoderSettings<T>,
     ) -> Result<Decoder<T>, ResetError> {
-        let mut decoder = Decoder::<T>::new(
-            source,
-            self.volume,
-            self.output_config.channels,
-            decoder_settings,
-        )?;
+        let mut decoder = Decoder::<T>::new(source, self.output_config.channels, decoder_settings)?;
         self.reset(&mut decoder, ResetMode::Default)?;
         Ok(decoder)
     }
@@ -193,7 +182,15 @@ where
         Ok(())
     }
 
-    pub fn pause(&mut self) {
+    pub fn resume(&mut self, decoder: &mut Decoder<T>) {
+        decoder.resume();
+        self.output.start().unwrap();
+    }
+
+    pub fn pause(&mut self, decoder: Option<&mut Decoder<T>>) {
+        if let Some(decoder) = decoder {
+            decoder.pause();
+        }
         self.output.pause();
     }
 

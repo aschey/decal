@@ -48,12 +48,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         loop {
             let source = Box::new(ReadSeekSource::from_path(Path::new(file_name))?);
 
-            let mut decoder = Decoder::<f32>::new(
-                source,
-                1.0,
-                output_config.channels,
-                DecoderSettings::default(),
-            )?;
+            let mut decoder =
+                Decoder::<f32>::new(source, output_config.channels, DecoderSettings::default())?;
             if let Some(seek_position) = seek_position.take() {
                 decoder.seek(seek_position).unwrap();
             }

@@ -56,14 +56,22 @@ pub struct CurrentPosition {
 }
 
 #[derive(Clone, Debug)]
-pub struct DecoderSettings {
+pub struct DecoderSettings<T>
+where
+    T: DaspSample,
+{
     enable_gapless: bool,
+    volume: T::Float,
 }
 
-impl DecoderSettings {
+impl<T> DecoderSettings<T>
+where
+    T: DaspSample,
+{
     pub fn new() -> Self {
         Self {
             enable_gapless: true,
+            volume: 1.0.to_sample(),
         }
     }
 
@@ -71,9 +79,17 @@ impl DecoderSettings {
         self.enable_gapless = enable_gapless;
         self
     }
+
+    pub fn volume(mut self, volume: T::Float) -> Self {
+        self.volume = volume;
+        self
+    }
 }
 
-impl Default for DecoderSettings {
+impl<T> Default for DecoderSettings<T>
+where
+    T: DaspSample,
+{
     fn default() -> Self {
         Self::new()
     }
@@ -152,7 +168,6 @@ pub struct Decoder<T: Sample + dasp::sample::Sample> {
     reader: Box<dyn FormatReader>,
     time_base: TimeBase,
     buf_len: usize,
-    volume: T::Float,
     track_id: u32,
     input_channels: ChannelCount,
     output_channels: ChannelCount,
@@ -161,7 +176,7 @@ pub struct Decoder<T: Sample + dasp::sample::Sample> {
     sample_rate: SampleRate,
     num_frames: Option<u64>,
     seek_required_ts: Option<Timestamp>,
-    settings: DecoderSettings,
+    settings: DecoderSettings<T>,
     frame_position: usize,
 }
 
@@ -191,9 +206,8 @@ where
 {
     pub fn new(
         source: Box<dyn Source>,
-        volume: T::Float,
         output_channels: ChannelCount,
-        settings: DecoderSettings,
+        settings: DecoderSettings<T>,
     ) -> Result<Self, DecoderError> {
         let mut hint = Hint::new();
         if let Some(extension) = source.get_file_ext() {
@@ -229,7 +243,6 @@ where
             track_id: track.id,
             buf: vec![],
             sample_buf: vec![],
-            volume,
             timestamp: 0.into(),
             is_paused: false,
             sample_rate: SampleRate(0),
@@ -260,11 +273,11 @@ where
     }
 
     pub fn set_volume(&mut self, volume: T::Float) {
-        self.volume = volume;
+        self.settings.volume = volume;
     }
 
     pub fn volume(&self) -> T::Float {
-        self.volume
+        self.settings.volume
     }
 
     pub fn pause(&mut self) {
@@ -379,7 +392,7 @@ where
                 // Trim all the silent samples
                 let buf_no_silence: Vec<T> = self.buf[index..]
                     .iter()
-                    .map(|b| (*b).mul_amp(self.volume))
+                    .map(|b| (*b).mul_amp(self.settings.volume))
                     .collect();
 
                 // Put the segment without silence at the beginning
@@ -455,8 +468,8 @@ where
 
                 let mut i = 0;
                 for sample in self.sample_buf.iter() {
-                    self.buf[i] = (*sample).mul_amp(self.volume);
-                    self.buf[i + 1] = (*sample).mul_amp(self.volume);
+                    self.buf[i] = (*sample).mul_amp(self.settings.volume);
+                    self.buf[i + 1] = (*sample).mul_amp(self.settings.volume);
                     i += 2;
                 }
             }
@@ -466,14 +479,14 @@ where
                 for (i, sample) in self.sample_buf.chunks_exact(2).enumerate() {
                     self.buf[i] = (sample[0] + sample[1])
                         .mul_amp(0.5.to_sample())
-                        .mul_amp(self.volume);
+                        .mul_amp(self.settings.volume);
                 }
             }
             _ => {
                 self.adjust_buffer_size(samples_len);
 
                 for (i, sample) in self.sample_buf.iter().enumerate() {
-                    self.buf[i] = (*sample).mul_amp(self.volume);
+                    self.buf[i] = (*sample).mul_amp(self.settings.volume);
                 }
             }
         }

@@ -165,6 +165,7 @@ fn event_loop<H: Host>(
 
     let mut reset: bool;
     let mut paused = false;
+    let mut volume = 1.0;
     let mut current_position = Duration::default();
     let mut seek_position: Option<Duration> = None;
     let mut current_file: String;
@@ -186,13 +187,13 @@ fn event_loop<H: Host>(
         };
         loop {
             let source = Box::new(ReadSeekSource::from_path(Path::new(&current_file))?);
-            let mut decoder = manager.init_decoder(source, DecoderSettings::default())?;
+            let mut decoder =
+                manager.init_decoder(source, DecoderSettings::default().volume(volume))?;
             if let Some(seek_position) = seek_position.take() {
                 decoder.seek(seek_position).unwrap();
             }
             if paused {
-                decoder.pause();
-                manager.pause();
+                manager.pause(Some(&mut decoder));
             }
 
             if reset {
@@ -204,17 +205,17 @@ fn event_loop<H: Host>(
                 if let Ok(command) = command_rx.try_recv() {
                     match command {
                         Command::Pause => {
-                            decoder.pause();
+                            manager.pause(Some(&mut decoder));
                         }
                         Command::Play => {
-                            decoder.resume();
+                            manager.resume(&mut decoder);
                         }
                         Command::Next => {
                             break true;
                         }
-                        Command::Volume(volume) => {
-                            manager.set_volume(volume);
-                            decoder.set_volume(volume);
+                        Command::Volume(vol) => {
+                            decoder.set_volume(vol);
+                            volume = vol;
                         }
                         Command::Stop => {
                             return Ok(());

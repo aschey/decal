@@ -505,6 +505,7 @@ pub struct AudioOutput<T, H: Host> {
     on_configuration_changed: Arc<Box<dyn Fn() + Send + Sync>>,
     on_error: Arc<Box<dyn Fn(Error) + Send + Sync>>,
     device: H::Device,
+    paused: bool,
     config: SupportedStreamConfig,
     settings: OutputSettings,
 }
@@ -530,19 +531,21 @@ impl<T: DecalSample + Default + 'static, H: Host> AudioOutput<T, H> {
             device,
             config,
             on_configuration_changed,
+            paused: false,
             on_error,
             settings,
         }
     }
 
     pub fn start(&mut self) -> Result<(), Error> {
-        if self.stream.is_some() {
-            return Ok(());
+        if let Some(stream) = &mut self.stream {
+            stream.play()?;
+        } else {
+            let mut stream = self.create_stream(self.ring_buf.consumer())?;
+            stream.play()?;
+            self.paused = false;
+            self.stream = Some(stream);
         }
-
-        let mut stream = self.create_stream(self.ring_buf.consumer())?;
-        stream.play().unwrap();
-        self.stream = Some(stream);
 
         Ok(())
     }
@@ -557,6 +560,7 @@ impl<T: DecalSample + Default + 'static, H: Host> AudioOutput<T, H> {
     pub fn pause(&mut self) {
         if let Some(stream) = self.stream.as_mut() {
             stream.pause().unwrap();
+            self.paused = true;
         }
     }
 
@@ -602,6 +606,11 @@ impl<T: DecalSample + Default + 'static, H: Host> AudioOutput<T, H> {
                     break;
                 }
                 Err(_) => {
+                    if self.paused {
+                        // If the stream is paused, the callback may not be running on some
+                        // platforms.
+                        break;
+                    }
                     warn!("Audio stream stalled. Cancelling write.");
                     return Err(WriteBlockingError::OutputStalled);
                 }
